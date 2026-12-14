@@ -13,6 +13,7 @@ const ui = {
   arbol: $('[data-arbol]'), pestanas: $('[data-pestanas]'), ruta: $('[data-ruta]'),
   herramientas: $('[data-herramientas]'), lienzo: $('[data-lienzo]'), menus: $('[data-menus]'),
   dialogo: $('[data-dialogo]'), previa: $('[data-previa]'), avisos: $('[data-avisos]'),
+  acceso: $('[data-acceso]'), login: $('[data-login-form]'), loginError: $('[data-login-error]'),
   estadoDoc: $('[data-estado-doc]'), estadoGuardado: $('[data-estado-guardado]'),
   estadoPagina: $('[data-estado-pagina]'), estadoPalabras: $('[data-estado-palabras]'),
   cuenta: $('[data-cuenta-cambios]'), modoTxt: $('[data-modo-txt]'), zoomTxt: $('[data-zoom-txt]'),
@@ -32,6 +33,27 @@ function leerLocal(clave, defecto) {
 function guardarLocal(clave, valor) {
   try { localStorage.setItem(clave, JSON.stringify(valor)); } catch { /* sin almacenamiento */ }
 }
+
+function mostrarAcceso(mensaje = '') {
+  ui.acceso.hidden = false;
+  ui.loginError.textContent = mensaje;
+}
+
+ui.login.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const boton = ui.login.querySelector('[type="submit"]');
+  const datos = new FormData(ui.login);
+  boton.disabled = true;
+  ui.loginError.textContent = 'Conectando…';
+  try {
+    await A.iniciarSesion(String(datos.get('email')).trim(), String(datos.get('password')));
+    location.reload();
+  } catch (err) {
+    ui.loginError.textContent = err.message || 'No se pudo iniciar sesión.';
+  } finally {
+    boton.disabled = false;
+  }
+});
 
 /* ══ El libro ══════════════════════════════════════════════════════ */
 const idCap = (p, c) => `cap:${p.slug}/${c.slug}`;
@@ -371,7 +393,7 @@ function autoAlto(ta) { ta.style.height = 'auto'; ta.style.height = `${ta.scroll
 function marcarSucia(t) {
   if (!t.sucio) { t.sucio = true; pintarPestanas(); }
   clearTimeout(t.timer);
-  t.timer = setTimeout(() => t.guardar(), 900);
+  t.timer = setTimeout(() => t.guardar().catch((err) => aviso(err.message || 'No se pudo guardar.')), 900);
   ui.estadoGuardado.textContent = 'Sin guardar…';
 }
 
@@ -382,22 +404,29 @@ async function guardarDocumento(t) {
   if (!x) return;
   t.sucio = false;
   ui.estadoGuardado.textContent = 'Guardando…';
-  const obj = x.c || x.e;
-  obj.titulo = t.campos.titulo.value.trim() || 'Sin título';
-  obj.epigrafe = { texto: t.campos['ep-texto'].value.trim(), autor: t.campos['ep-autor'].value.trim() };
-  if (t.campos.dedicatoria) obj.dedicatoria = t.campos.dedicatoria.value.trim();
-  const { html, paginas } = F.aGuardado(t.editor, t.inicio());
-  await A.guardarTexto(x.ruta, html);
-  if (x.tipo === 'cap' && paginas !== x.c.paginas[1] - x.c.paginas[0] + 1) {
-    x.c.paginas = [x.c.paginas[0], x.c.paginas[0] + paginas - 1];
-    await recalcular();
+  try {
+    const obj = x.c || x.e;
+    obj.titulo = t.campos.titulo.value.trim() || 'Sin título';
+    obj.epigrafe = { texto: t.campos['ep-texto'].value.trim(), autor: t.campos['ep-autor'].value.trim() };
+    if (t.campos.dedicatoria) obj.dedicatoria = t.campos.dedicatoria.value.trim();
+    const { html, paginas } = F.aGuardado(t.editor, t.inicio());
+    await A.guardarTexto(x.ruta, html);
+    if (x.tipo === 'cap' && paginas !== x.c.paginas[1] - x.c.paginas[0] + 1) {
+      x.c.paginas = [x.c.paginas[0], x.c.paginas[0] + paginas - 1];
+      await recalcular();
+    }
+    await A.guardarLibro(estado.libro);
+    t.guardadoEn = new Date();
+    await revisar(t.id);
+    pintarMeta(t);
+    pintarPestanas();
+    pintarRuta();
+  } catch (err) {
+    t.sucio = true;
+    ui.estadoGuardado.textContent = 'Error al guardar';
+    pintarPestanas();
+    throw err;
   }
-  await A.guardarLibro(estado.libro);
-  t.guardadoEn = new Date();
-  await revisar(t.id);
-  pintarMeta(t);
-  pintarPestanas();
-  pintarRuta();
 }
 
 async function hidratarImagenes(raiz) {
@@ -713,8 +742,9 @@ const MENUS = [
     ['Nuevo capítulo…', 'nuevo-capitulo'], ['Nuevo relato…', 'nuevo-escrito'], '-',
     ['Guardar', 'guardar', 'Ctrl+S'], ['Cerrar pestaña', 'cerrar'], '-',
     ['Publicar…', 'publicar'], ['Descartar todos los cambios sin publicar…', 'descartar'], '-',
-    ['Borrar las pruebas de este navegador…', 'reiniciar'],
+    ['Cerrar sesión', 'salir'],
   ]],
+  ['Comentarios', [['Revisar comentarios pendientes', 'moderacion']]],
   ['Editar', [['Deshacer', 'undo', 'Ctrl+Z'], ['Rehacer', 'redo', 'Ctrl+Y'], '-', ['Seleccionar todo el texto', 'seleccionar-todo', 'Ctrl+A']]],
   ['Ver', [
     ['Acercar', 'zoom-mas', 'Ctrl +'], ['Alejar', 'zoom-menos', 'Ctrl −'], ['Tamaño normal (100 %)', 'zoom-normal', 'Ctrl 0'], '-',
@@ -743,6 +773,37 @@ ui.menus.innerHTML = MENUS.map(([titulo, items], i) => `
 function cerrarMenus() {
   $$('.menu.abierto').forEach((m) => { m.classList.remove('abierto'); $('.menu__boton', m).setAttribute('aria-expanded', 'false'); });
 }
+
+function nombreHilo(hilo) {
+  if (hilo === 'comentarios') return 'Comentarios generales';
+  const slug = hilo.replace(/^capitulo-/, '');
+  for (const parte of estado.libro.partes) {
+    const capitulo = parte.capitulos.find((c) => c.slug === slug);
+    if (capitulo) return `${parte.titulo} · ${capitulo.n}. ${capitulo.titulo}`;
+  }
+  return hilo;
+}
+
+async function mostrarModeracion() {
+  const pendientes = await A.comentariosPendientes();
+  ui.herramientas.hidden = true;
+  ui.ruta.innerHTML = `${ico('libro')}<b>Comentarios pendientes</b>`;
+  ui.lienzo.innerHTML = `
+    <div class="panel"><section class="ajustes moderacion">
+      <h1>Comentarios pendientes</h1>
+      <p class="ajustes__intro">Aprueba los mensajes para mostrarlos en la web o recházalos para mantenerlos ocultos.</p>
+      ${pendientes.length ? pendientes.map((c) => `
+        <article class="tarjeta moderacion__item">
+          <div class="moderacion__meta"><strong>${esc(c.name)}</strong><span>${esc(nombreHilo(c.thread))}</span><time>${esc(new Date(c.created_at).toLocaleString('es-MX'))}</time></div>
+          <p class="moderacion__texto">${esc(c.body)}</p>
+          <div class="moderacion__acciones">
+            <button class="boton boton--principal" type="button" data-moderar="approved" data-id="${escAttr(c.id)}">Aprobar</button>
+            <button class="boton" type="button" data-moderar="rejected" data-id="${escAttr(c.id)}">Rechazar</button>
+          </div>
+        </article>`).join('') : '<div class="tarjeta"><p>No hay comentarios pendientes.</p></div>'}
+    </section></div>`;
+}
+
 ui.menus.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
 ui.menus.addEventListener('click', (e) => {
   const boton = e.target.closest('.menu__boton');
@@ -765,7 +826,7 @@ document.addEventListener('click', (e) => {
   const accion = e.target.closest('[data-accion]');
   if (accion) {
     cerrarMenus();
-    ejecutar(accion.dataset.accion);
+    ejecutar(accion.dataset.accion).catch((err) => aviso(err.message || 'No se pudo completar la acción.'));
     return;
   }
   if (!e.target.closest('.menu')) cerrarMenus();
@@ -794,13 +855,14 @@ async function ejecutar(accion) {
       const r = document.createRange(); r.selectNodeContents(x.editor);
       const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     });
-    case 'guardar': if (t?.sucio) await t.guardar(); aviso('Guardado en este navegador.'); return;
+    case 'guardar': if (t?.sucio) await t.guardar(); aviso('Guardado en Supabase.'); return;
     case 'cerrar': if (t) cerrar(t.id); return;
     case 'nuevo-capitulo': return nuevoCapitulo(buscar(estado.activa ?? '')?.p?.slug);
     case 'nuevo-escrito': return nuevoEscrito();
     case 'publicar': return publicar();
     case 'descartar': return descartar();
-    case 'reiniciar': return reiniciar();
+    case 'salir': await A.cerrarSesion(); location.reload(); return;
+    case 'moderacion': return mostrarModeracion();
     case 'modo': return cambiarModo();
     case 'zoom-mas': return cambiarZoom(+1);
     case 'zoom-menos': return cambiarZoom(-1);
@@ -1163,7 +1225,7 @@ async function pedirCancion(previo = {}) {
   return { yt, titulo: datos.get('titulo').trim() };
 }
 
-/* ══ Publicar, descartar, reiniciar ════════════════════════════════ */
+/* ══ Publicar y descartar cambios ══════════════════════════════════ */
 async function guardarTodo() {
   for (const t of estado.pestanas) if (t.sucio) await t.guardar();
 }
@@ -1175,9 +1237,7 @@ async function publicar() {
   const tipos = { N: 'Nuevo', M: 'Cambió', D: 'Borrado' };
   const ok = await dialogo({
     titulo: 'Publicar cambios',
-    texto: A.MODO === 'local'
-      ? 'Estás en modo local: esto solo marca los cambios como publicados en este navegador. Cuando el panel esté conectado, este botón actualizará el sitio en 1 o 2 minutos.'
-      : 'El sitio se actualizará en 1 o 2 minutos.',
+    texto: 'Esto guardará una versión publicada en Supabase. La web pública recibirá estos cambios cuando conectemos el despliegue.',
     cuerpo: `<ul class="lista-cambios">${lista.map(([, v]) => `<li><span class="arbol__marca arbol__marca--${v.tipo}">${v.tipo}</span><span>${tipos[v.tipo]}: ${esc(v.etiqueta)}</span></li>`).join('')}</ul>`,
     ok: `Publicar ${lista.length} ${lista.length === 1 ? 'cambio' : 'cambios'}`,
   });
@@ -1185,7 +1245,7 @@ async function publicar() {
   await A.publicar();
   estado.cambios = {};
   pintarArbol(); pintarCuenta(); pintarEstado();
-  aviso(A.MODO === 'local' ? 'Listo (simulado en local).' : 'Publicando… el sitio se actualiza en 1 o 2 minutos.');
+  aviso('Versión guardada en Supabase. La web pública se conectará en el paso de despliegue.');
 }
 
 async function descartar() {
@@ -1197,19 +1257,6 @@ async function descartar() {
   if (!ok) return;
   estado.pestanas.forEach((t) => { t.sucio = false; clearTimeout(t.timer); });
   await A.descartarTodo();
-  location.reload();
-}
-
-async function reiniciar() {
-  const ok = await dialogo({
-    titulo: '¿Borrar las pruebas de este navegador?',
-    texto: 'Se borran los borradores, imágenes y cambios guardados aquí, y el panel vuelve a mostrar los archivos del sitio. Esto no se puede deshacer.',
-    ok: 'Borrar todo', peligro: true,
-  });
-  if (!ok) return;
-  estado.pestanas.forEach((t) => { t.sucio = false; clearTimeout(t.timer); });
-  await A.reiniciar();
-  localStorage.removeItem('admin-sesion');
   location.reload();
 }
 
@@ -1340,9 +1387,22 @@ function pintarBienvenida() {
       </div>
     </div></div>`));
 }
-ui.lienzo.addEventListener('click', (e) => {
+ui.lienzo.addEventListener('click', async (e) => {
+  const mod = e.target.closest('[data-moderar]');
+  if (mod) {
+    mod.disabled = true;
+    try {
+      await A.moderarComentario(mod.dataset.id, mod.dataset.moderar);
+      await mostrarModeracion();
+      aviso(mod.dataset.moderar === 'approved' ? 'Comentario aprobado.' : 'Comentario rechazado.');
+    } catch (err) {
+      mod.disabled = false;
+      aviso(err.message || 'No se pudo moderar el comentario.');
+    }
+    return;
+  }
   const b = e.target.closest('[data-abrir-inicio]');
-  if (b) abrir(b.dataset.abrirInicio, { enfocar: true });
+  if (b) abrir(b.dataset.abrirInicio, { enfocar: true }).catch((err) => aviso(err.message));
 });
 
 /* ══ Arranque ══════════════════════════════════════════════════════ */
@@ -1354,6 +1414,18 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 async function iniciar() {
+  let session;
+  try {
+    session = await A.sesionAdmin();
+  } catch (err) {
+    mostrarAcceso(err.message || 'No se pudo verificar la cuenta.');
+    return;
+  }
+  if (!session) {
+    mostrarAcceso();
+    return;
+  }
+  ui.acceso.hidden = true;
   try {
     estado.libro = await A.cargarLibro();
   } catch (err) {

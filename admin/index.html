@@ -11,6 +11,25 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body class="tema-rojo">
+  <section class="acceso" data-acceso hidden aria-labelledby="acceso-titulo">
+    <div class="acceso__tarjeta">
+      <span class="acceso__marca" aria-hidden="true">LUO</span>
+      <h1 id="acceso-titulo">Entrar al panel</h1>
+      <p>Inicia sesión con una cuenta autorizada para editar la novela.</p>
+      <form data-login-form>
+        <label class="acceso__campo">
+          <span>Correo</span>
+          <input name="email" type="email" autocomplete="username" required>
+        </label>
+        <label class="acceso__campo">
+          <span>Contraseña</span>
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p class="acceso__error" data-login-error role="alert"></p>
+        <button class="boton boton--principal" type="submit" data-login-submit>Entrar</button>
+      </form>
+    </div>
+  </section>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
@@ -48,9 +67,10 @@
       <span class="barra__nombre">Los Universos Olvidados <span class="barra__sub">· panel</span></span>
     </a>
     <nav class="menus" aria-label="Menú del editor" data-menus></nav>
-    <span class="barra__modo" title="Los cambios se guardan solo en este navegador hasta conectar Supabase">Local</span>
+    <span class="barra__modo" data-conexion title="Los cambios se guardan en Supabase">Supabase</span>
     <button class="boton" type="button" data-accion="vista-previa"><svg class="ico"><use href="#i-ver"/></svg>Vista previa</button>
     <button class="boton boton--principal" type="button" data-accion="publicar">Publicar<span class="boton__cuenta" data-cuenta-cambios hidden></span></button>
+    <button class="boton" type="button" data-accion="salir">Salir</button>
   </header>
 
   <div class="cuerpo">

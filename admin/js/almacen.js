@@ -1,42 +1,81 @@
-// Dónde vive lo que Fredy escribe.
-// Versión LOCAL: los borradores se guardan en este navegador (IndexedDB) y lo "publicado"
-// son los archivos de contenido/. Cuando se conecte Supabase, este archivo se cambia por uno
-// con las mismas funciones que lea y escriba allá; el resto del panel no se entera.
+// Persistencia compartida del editor en Supabase.
+import { supabase } from '../../js/supabase-client.js';
 
-export const MODO = 'local';
+export const MODO = 'supabase';
 
-const BD = 'luo-admin';
-const TABLA = 'kv';
-let conexion;
-
-function bd() {
-  conexion ??= new Promise((ok, mal) => {
-    const r = indexedDB.open(BD, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(TABLA);
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => mal(r.error);
-  });
-  return conexion;
+function errorDe(error) {
+  return new Error(error?.message || 'No se pudo conectar con Supabase.');
 }
 
-async function operar(modo, fn) {
-  const d = await bd();
-  return new Promise((ok, mal) => {
-    const t = d.transaction(TABLA, modo);
-    const pedido = fn(t.objectStore(TABLA));
-    t.oncomplete = () => ok(pedido?.result);
-    t.onerror = () => mal(t.error);
-    t.onabort = () => mal(t.error);
-  });
+async function leer(clave) {
+  const { data, error } = await supabase
+    .from('admin_data')
+    .select('value')
+    .eq('key', clave)
+    .maybeSingle();
+  if (error) throw errorDe(error);
+  return data?.value;
 }
-const leer = (k) => operar('readonly', (s) => s.get(k));
-const escribir = (k, v) => operar('readwrite', (s) => s.put(v, k));
-const borrar = (k) => operar('readwrite', (s) => s.delete(k));
-const claves = () => operar('readonly', (s) => s.getAllKeys());
 
-const archivo = (ruta) => `../contenido/${ruta}.html`;
+async function escribir(clave, valor) {
+  const { data: { session }, error: errorSesion } = await supabase.auth.getSession();
+  if (errorSesion) throw errorDe(errorSesion);
+  const fila = {
+    key: clave,
+    value: valor,
+    updated_at: new Date().toISOString(),
+    updated_by: session?.user?.id ?? null,
+  };
+  const { error } = await supabase.from('admin_data').upsert(fila, { onConflict: 'key' });
+  if (error) throw errorDe(error);
+}
 
-/* ── El libro (partes, capítulos, epígrafes, canciones…) ─────────── */
+async function borrar(clave) {
+  const { error } = await supabase.from('admin_data').delete().eq('key', clave);
+  if (error) throw errorDe(error);
+}
+
+export async function sesionAdmin() {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error) throw errorDe(error);
+  if (!session) return null;
+
+  const { data, error: errorAdmin } = await supabase
+    .from('admin_users')
+    .select('user_id')
+    .eq('user_id', session.user.id)
+    .maybeSingle();
+  if (errorAdmin) throw errorDe(errorAdmin);
+  if (!data) {
+    await supabase.auth.signOut();
+    throw new Error('Esta cuenta todavía no tiene acceso al panel.');
+  }
+  return session;
+}
+
+export async function iniciarSesion(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw errorDe(error);
+
+  const { data: admin, error: errorAdmin } = await supabase
+    .from('admin_users')
+    .select('user_id')
+    .eq('user_id', data.user.id)
+    .maybeSingle();
+  if (errorAdmin) throw errorDe(errorAdmin);
+  if (!admin) {
+    await supabase.auth.signOut();
+    throw new Error('Esta cuenta todavía no tiene acceso al panel.');
+  }
+  return data.session;
+}
+
+export async function cerrarSesion() {
+  const { error } = await supabase.auth.signOut();
+  if (error) throw errorDe(error);
+}
+
+/* ── Libro y capítulos ─────────────────────────────────────────── */
 export async function libroPublicado() {
   const guardado = await leer('pub:libro');
   if (guardado) return guardado;
@@ -44,82 +83,93 @@ export async function libroPublicado() {
   if (!r.ok) throw new Error('No se pudo leer contenido/libro.json');
   return r.json();
 }
+
 export async function cargarLibro() {
   return (await leer('borrador:libro')) ?? structuredClone(await libroPublicado());
 }
 export const guardarLibro = (libro) => escribir('borrador:libro', libro);
 
-/* ── El texto de cada capítulo o relato (ruta = "parte-primera/3-pollos-hermanos") ── */
 export async function textoPublicado(ruta) {
   const guardado = await leer(`pub:texto:${ruta}`);
   if (guardado != null) return guardado;
-  const r = await fetch(archivo(ruta), { cache: 'no-cache' });
+  const r = await fetch(`../contenido/${ruta}.html`, { cache: 'no-cache' });
   return r.ok ? r.text() : '';
 }
+
 export async function cargarTexto(ruta) {
   return (await leer(`borrador:texto:${ruta}`)) ?? textoPublicado(ruta);
 }
 export const guardarTexto = (ruta, html) => escribir(`borrador:texto:${ruta}`, html);
 
-/* ── Lista de cambios sin publicar: { "cap:parte-primera/3-…": "M" | "N" | "D" } ── */
 let cambiosCache;
 export async function cambios() {
   cambiosCache ??= (await leer('cambios')) ?? {};
   return cambiosCache;
 }
+
 export async function marcar(clave, tipo, etiqueta) {
-  const c = await cambios();
+  const c = { ...(await cambios()) };
   const antes = c[clave]?.tipo;
-  if (!tipo || (tipo === 'D' && antes === 'N')) delete c[clave];   // sin cambios, o se creó y se borró sin publicar
+  if (!tipo || (tipo === 'D' && antes === 'N')) delete c[clave];
   else if (tipo === 'M' && antes === 'N') c[clave].etiqueta = etiqueta ?? c[clave].etiqueta;
   else c[clave] = { tipo, etiqueta: etiqueta ?? c[clave]?.etiqueta ?? clave };
   await escribir('cambios', c);
+  cambiosCache = c;
   return c;
 }
 
-/* ── Publicar (en local solo se simula: lo publicado pasa a ser el borrador) ── */
+/* Copia los borradores a la zona publicada de Supabase. El despliegue web se conecta después. */
 export async function publicar() {
-  for (const k of await claves()) {
-    if (typeof k !== 'string' || !k.startsWith('borrador:')) continue;
-    await escribir(`pub:${k.slice(9)}`, await leer(k));
-    await borrar(k);
+  const { data, error } = await supabase.from('admin_data').select('key, value').like('key', 'borrador:%');
+  if (error) throw errorDe(error);
+  for (const fila of data ?? []) {
+    await escribir(`pub:${fila.key.slice('borrador:'.length)}`, fila.value);
+    await borrar(fila.key);
   }
   cambiosCache = {};
   await escribir('cambios', cambiosCache);
 }
 
-/* ── Descartar todo lo que no se ha publicado ────────────────────── */
 export async function descartarTodo() {
-  for (const k of await claves()) {
-    if (typeof k === 'string' && k.startsWith('borrador:')) await borrar(k);
-  }
+  const { data, error } = await supabase.from('admin_data').select('key').like('key', 'borrador:%');
+  if (error) throw errorDe(error);
+  for (const fila of data ?? []) await borrar(fila.key);
   cambiosCache = {};
   await escribir('cambios', cambiosCache);
 }
 
-/* ── Borrar todo lo guardado en este navegador (vuelve a los archivos del sitio) ── */
-export async function reiniciar() {
-  (await bd()).close();
-  conexion = null;
-  cambiosCache = null;
-  await new Promise((ok) => {
-    const r = indexedDB.deleteDatabase(BD);
-    r.onsuccess = r.onerror = r.onblocked = () => ok();
-  });
+export async function comentariosPendientes() {
+  const { data, error } = await supabase
+    .from('comments')
+    .select('id, thread, parent_id, name, body, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+  if (error) throw errorDe(error);
+  return data ?? [];
 }
 
-/* ── Imágenes subidas: en local se guardan aquí y se nombran "subida:abc123" ── */
-export async function subirImagen(archivoImagen) {
-  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
-  await escribir(`img:${id}`, archivoImagen);
-  return `subida:${id}`;
+export async function moderarComentario(id, status) {
+  if (!['approved', 'rejected'].includes(status)) throw new Error('Estado de moderación no válido.');
+  const { error } = await supabase.from('comments').update({ status }).eq('id', id);
+  if (error) throw errorDe(error);
 }
-const urls = new Map();
+
+// Se conserva el nombre usado por el panel; ahora cierra la sesión de este navegador.
+export async function reiniciar() { await cerrarSesion(); }
+
+/* ── Imágenes del editor ───────────────────────────────────────── */
+export async function subirImagen(archivoImagen) {
+  const ext = archivoImagen.name?.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+  const ruta = `${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from('admin-assets').upload(ruta, archivoImagen, {
+    contentType: archivoImagen.type || 'application/octet-stream',
+    upsert: false,
+  });
+  if (error) throw errorDe(error);
+  const { data } = supabase.storage.from('admin-assets').getPublicUrl(ruta);
+  return data.publicUrl;
+}
+
 export async function urlImagen(src) {
-  if (!src || !src.startsWith('subida:')) return src;
-  if (!urls.has(src)) {
-    const blob = await leer(`img:${src.slice(7)}`);
-    urls.set(src, blob ? URL.createObjectURL(blob) : '');
-  }
-  return urls.get(src);
+  return src || '';
 }

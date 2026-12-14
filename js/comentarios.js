@@ -1,7 +1,4 @@
-// Comentarios propios: uno por capítulo y el general. Los datos vienen de comentarios-datos.js
-// (por ahora de ejemplo; después de Supabase). Todo lo que escribe el lector se pinta como texto.
-import * as D from './comentarios-datos.js';
-
+// Comentarios propios: un hilo por capítulo y otro general. Todo lo que escribe el lector se pinta como texto.
 const MAX_NOMBRE = 60;
 const MAX_TEXTO = 3000;
 const POR_TANDA = 6;            // cuántos hilos se muestran antes de "Ver más"
@@ -55,7 +52,7 @@ function comentario(c, { respuesta = false } = {}) {
       </header>
       <div class="cm__texto">${parrafos(c.texto)}</div>
       ${c.pendiente
-    ? '<p class="cm__aviso"><span aria-hidden="true">●</span> En revisión · por ahora solo tú lo ves</p>'
+    ? '<p class="cm__aviso"><span aria-hidden="true">●</span> En revisión · aún no es público</p>'
     : `<footer class="cm__pie"><button type="button" class="cm__responder" data-responder="${esc(c.id)}">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 2 8l4 4M2.5 8H10a4 4 0 0 1 4 4v1"/></svg>Responder</button></footer>`}
     </article>`;
@@ -95,7 +92,7 @@ function formulario({ respuestaA = null, aQuien = '', sobre = 'el capítulo' } =
 }
 
 /* ── Un hilo completo ─────────────────────────────────────────────── */
-function montar(caja) {
+function montar(caja, D) {
   const hilo = caja.dataset.hilo;
   const sobre = caja.dataset.sobre || 'el capítulo';
   const estado = { lista: [], orden: 'recientes', visibles: POR_TANDA };
@@ -245,7 +242,14 @@ function montar(caja) {
 export function initComentarios() {
   document.querySelectorAll('[data-comentarios]').forEach((caja) => {
     const io = new IntersectionObserver(([entrada]) => {
-      if (entrada.isIntersecting) { io.disconnect(); montar(caja); }
+      if (entrada.isIntersecting) {
+        io.disconnect();
+        import('./comentarios-datos.js')
+          .then((D) => montar(caja, D))
+          .catch(() => {
+            caja.innerHTML = '<p class="comentarios__estado">No se pudo conectar con los comentarios. Inténtalo de nuevo más tarde.</p>';
+          });
+      }
     }, { rootMargin: '600px 0px' });
     io.observe(caja);
   });
