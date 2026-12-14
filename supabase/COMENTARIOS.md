@@ -6,18 +6,23 @@ La función obtiene la IP del encabezado de red `cf-connecting-ip` que llega a S
 
 ## Configuración única
 
-1. En Supabase > Edge Functions > Secrets, guarda `COMMENT_RATE_LIMIT_SALT` con una cadena aleatoria de al menos 32 caracteres y `ALLOWED_ORIGINS` como una lista separada por comas de los orígenes exactos, por ejemplo `http://localhost:5500,https://tudominio.com,https://www.tudominio.com`. No incluyas rutas ni `/` al final. Deja `localhost` solo mientras pruebas; quítalo en producción si ya no lo necesitas.
-2. En Supabase > SQL Editor, ejecuta `002_comment_submissions_via_function.sql` después de la migración inicial.
-3. Desde la raíz del repo, vincula el proyecto y despliega la función:
+1. Inicia sesión en Supabase CLI y vincula el proyecto:
 
    ```powershell
-   supabase login
-   supabase link --project-ref prflfditbjcvrtqtcuwu
-   supabase functions deploy submit-comment --no-verify-jwt
+   npx --yes supabase@latest login
+   npx --yes supabase@latest link --project-ref prflfditbjcvrtqtcuwu
    ```
 
-La opción `--no-verify-jwt` es intencional: la función es pública, pero verifica el origen y aplica un límite del lado del servidor. Supabase inyecta la clave de servidor dentro de la función; solo el salt y la lista de orígenes se configuran aparte y no se copian al sitio ni al repositorio. Para enviar localmente, añade el origen exacto que use tu servidor, como `http://localhost:5500`.
+2. En Supabase > Edge Functions > Secrets, guarda `COMMENT_RATE_LIMIT_SALT` con una cadena aleatoria de al menos 32 caracteres y `ALLOWED_ORIGINS` con los orígenes `https://losuniversosolvidados.com,https://www.losuniversosolvidados.com`. Para desarrollo local, añade temporalmente `http://localhost:5500`; quítalo en producción. No incluyas rutas ni `/` al final.
+3. Ejecuta la migración y despliega la función:
+
+   ```powershell
+   npx --yes supabase@latest db push --remote=prflfditbjcvrtqtcuwu --yes
+   npx --yes supabase@latest functions deploy submit-comment --remote=prflfditbjcvrtqtcuwu --no-verify-jwt --use-api --yes
+   ```
+
+La opción `--no-verify-jwt` es intencional: la función es pública, pero verifica el origen y aplica un límite del lado del servidor. Supabase inyecta la clave de servidor dentro de la función; solo el salt y la lista de orígenes se configuran aparte y no se copian al sitio ni al repositorio.
 
 ## Almacenamiento de imágenes
 
-El panel solo acepta PNG, JPEG, GIF, WebP, MP4 y WebM de hasta 25 MiB (26.214.400 bytes). En Supabase > Storage > `admin-assets` > configuración del bucket, fija también ese límite y los tipos MIME `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `video/mp4` y `video/webm`. El bucket es público solo para lectura de los recursos publicados; la escritura sigue limitada a miembros del panel mediante RLS.
+El panel solo acepta PNG, JPEG, GIF, WebP, MP4 y WebM de hasta 25 MiB (26.214.400 bytes). Configura también el límite y los tipos MIME `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `video/mp4` y `video/webm` en Supabase > Storage > `admin-assets`. El bucket es público: cualquiera que conozca la URL puede leer el archivo, así que no subas material privado. La escritura y administración siguen limitadas a miembros del panel mediante RLS. No concedas `SELECT` anónimo para listar objetos: las URLs públicas funcionan sin esa política.

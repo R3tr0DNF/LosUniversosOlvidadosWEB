@@ -132,12 +132,6 @@ insert into storage.buckets (id, name, public)
 values ('admin-assets', 'admin-assets', true)
 on conflict (id) do update set public = excluded.public;
 
-create policy "public can read published admin assets"
-  on storage.objects
-  for select
-  to anon, authenticated
-  using (bucket_id = 'admin-assets');
-
 create policy "admins can upload admin assets"
   on storage.objects
   for insert
