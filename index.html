@@ -288,10 +288,22 @@
              alt="" width="1080" height="1350" loading="lazy" decoding="async">
       </div>
     </div>
-    <!-- Publicaciones de Instagram y redes (widgets de Elfsight del sitio anterior; se cargan al llegar aquí) -->
-    <div class="wrap feeds" data-elfsight>
-      <div class="elfsight-app-d1a815ec-9c82-4d39-a5e8-f9a4ba8bff77" data-elfsight-app-lazy></div>
-      <div class="elfsight-app-ba7dde09-248c-42a6-960a-9c33dcb3b6e4" data-elfsight-app-lazy></div>
+    <!-- Elfsight queda aislado en iframes de otro origen: no puede leer la sesión del panel. -->
+    <div class="wrap feeds">
+      <iframe
+        src="https://d1a815ec9c824d39a5e8f9a4ba8bff77.elf.site"
+        title="Publicaciones de Instagram"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        height="620"></iframe>
+      <iframe
+        src="https://ba7dde09248c42a6960a9c33dcb3b6e4.elf.site"
+        title="Redes sociales"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        height="620"></iframe>
     </div>
   </section>
 

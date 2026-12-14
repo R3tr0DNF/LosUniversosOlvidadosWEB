@@ -140,21 +140,6 @@ function initOpiniones() {
   if (empty) empty.hidden = items.length > 0;
 }
 
-/* ── 7. Instagram y redes (Elfsight): el script se pide sólo al llegar a la sección ── */
-function initFeeds() {
-  const box = $('[data-elfsight]');
-  if (!box) return;
-  const io = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    io.disconnect();
-    const s = document.createElement('script');
-    s.src = 'https://elfsightcdn.com/platform.js';
-    s.async = true;
-    document.head.append(s);
-  }, { rootMargin: '600px 0px' });
-  io.observe(box);
-}
-
 initNav();
 initOpiniones();
 initScrollSpy();
@@ -165,4 +150,3 @@ initImages();
 initLoops();
 initSwirl();
 initYear();
-initFeeds();

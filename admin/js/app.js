@@ -131,7 +131,7 @@ async function recalcular() {
 const normal = (h) => (h || '').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 const estable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 
-/** Marca el documento como cambiado, o le quita la marca si quedó igual a lo publicado. */
+/** Marca el documento como cambiado, o le quita la marca si coincide con la versión guardada. */
 async function revisar(id) {
   const x = buscar(id);
   if (!x) return;
@@ -161,7 +161,7 @@ async function marcar(id, tipo = 'M') {
 /* ══ Explorador ════════════════════════════════════════════════════ */
 function marcaDe(id) {
   const t = estado.cambios[id]?.tipo;
-  return t ? `<span class="arbol__marca arbol__marca--${t}" title="${t === 'N' ? 'Nuevo, sin publicar' : 'Cambios sin publicar'}">${t}</span>` : '';
+  return t ? `<span class="arbol__marca arbol__marca--${t}" title="${t === 'N' ? 'Nuevo, sin guardar versión' : 'Cambios sin guardar versión'}">${t}</span>` : '';
 }
 function fila({ id, icono, texto, nivel, extra = '', acciones = '', clase = '' }) {
   const actual = id === estado.activa ? ' actual' : '';
@@ -177,7 +177,7 @@ function grupo({ clave, texto, tema, hijos, cambiado }) {
   const abierta = estado.expandidas.has(clave);
   return `<li class="tema-${tema}${abierta ? ' abierta' : ''}">
     <div class="arbol__fila"><button type="button" class="arbol__item arbol__grupo" data-grupo="${escAttr(clave)}" aria-expanded="${abierta}">
-      ${ico('flecha', 'arbol__flecha')}<span class="arbol__punto"></span><span class="arbol__txt">${esc(texto)}</span>${cambiado ? '<span class="arbol__marca arbol__marca--M" title="Tiene cambios sin publicar">•</span>' : ''}</button></div>
+      ${ico('flecha', 'arbol__flecha')}<span class="arbol__punto"></span><span class="arbol__txt">${esc(texto)}</span>${cambiado ? '<span class="arbol__marca arbol__marca--M" title="Tiene cambios sin guardar versión">•</span>' : ''}</button></div>
     ${abierta ? `<ul>${hijos}</ul>` : ''}</li>`;
 }
 function pintarArbol() {
@@ -367,8 +367,8 @@ function pintarVisible(t) {
   const obj = x.c || x.e;
   const b = $('[data-visible]', t.panel);
   b.classList.toggle('oculto', Boolean(obj.oculto));
-  b.innerHTML = obj.oculto ? `${ico('ojo-no')}Oculto en el sitio` : `${ico('ojo')}Visible en el sitio`;
-  b.title = obj.oculto ? 'Los lectores todavía no lo ven. Clic para mostrarlo al publicar.' : 'Clic para ocultarlo del sitio';
+  b.innerHTML = obj.oculto ? `${ico('ojo-no')}Oculto en la versión` : `${ico('ojo')}Visible en la versión`;
+  b.title = obj.oculto ? 'Los lectores todavía no lo ven. Clic para incluirlo al guardar una versión.' : 'Clic para ocultarlo de la próxima versión';
 }
 
 function pintarMeta(t) {
@@ -741,7 +741,7 @@ const MENUS = [
   ['Archivo', [
     ['Nuevo capítulo…', 'nuevo-capitulo'], ['Nuevo relato…', 'nuevo-escrito'], '-',
     ['Guardar', 'guardar', 'Ctrl+S'], ['Cerrar pestaña', 'cerrar'], '-',
-    ['Publicar…', 'publicar'], ['Descartar todos los cambios sin publicar…', 'descartar'], '-',
+    ['Guardar versión…', 'publicar'], ['Descartar todos los cambios sin guardar versión…', 'descartar'], '-',
     ['Cerrar sesión', 'salir'],
   ]],
   ['Comentarios', [['Revisar comentarios pendientes', 'moderacion']]],
@@ -974,8 +974,8 @@ function pintarEstado() {
     return;
   }
   const x = buscar(t.id);
-  const oculto = (x?.c || x?.e)?.oculto ? ' · oculto en el sitio' : '';
-  ui.estadoDoc.textContent = (tipo === 'N' ? '● Nuevo, sin publicar' : tipo === 'M' ? '● Cambios sin publicar' : '✓ Igual que lo publicado') + oculto;
+  const oculto = (x?.c || x?.e)?.oculto ? ' · oculto en la versión' : '';
+  ui.estadoDoc.textContent = (tipo === 'N' ? '● Nuevo, sin guardar versión' : tipo === 'M' ? '● Cambios sin guardar versión' : '✓ Igual que la versión guardada') + oculto;
   if (!t.sucio) {
     ui.estadoGuardado.textContent = t.guardadoEn ? `Guardado ${t.guardadoEn.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : '';
   }
@@ -1082,12 +1082,13 @@ function crearAjustes(id) {
   $('[data-gif-archivo]', panel).addEventListener('change', async (e) => {
     const archivo = e.target.files[0];
     if (!archivo) return;
-    if (archivo.size > 25 * 1024 * 1024) { aviso('Ese archivo pesa más de 25 MB. Prueba con uno más ligero.'); return; }
-    p.gif = await A.subirImagen(archivo);
+    if (archivo.size > 25 * 1024 * 1024) { aviso('Ese archivo pesa más de 25 MiB. Prueba con uno más ligero.'); return; }
+    try { p.gif = await A.subirImagen(archivo); }
+    catch (error) { aviso(error.message || 'No se pudo cargar el archivo.'); return; }
     p.gifTipo = archivo.type;
     await pintar();
     marcarSucia(t);
-    aviso('GIF cargado. Al publicar se optimiza para que el sitio cargue rápido.');
+    aviso('Archivo cargado. Al guardar una versión quedará listo para el siguiente despliegue.');
   });
   return t;
 }
@@ -1103,7 +1104,7 @@ async function nuevoCapitulo(parteSlug) {
   const { libro } = estado;
   const datos = await dialogo({
     titulo: 'Nuevo capítulo',
-    texto: 'Empieza oculto en el sitio: cuando esté listo, márcalo como visible y publica.',
+    texto: 'Empieza oculto en la versión: cuando esté listo, márcalo como visible y guarda una versión.',
     cuerpo: `
       <label class="campo"><span>Parte</span><select class="entrada" name="parte">${libro.partes.map((p) => `<option value="${p.slug}"${p.slug === (parteSlug || libro.partes[0].slug) ? ' selected' : ''}>${esc(p.titulo)}</option>`).join('')}</select></label>
       <label class="campo"><span>Título del capítulo</span><input class="entrada" name="titulo" required autofocus placeholder="El nombre del capítulo"></label>`,
@@ -1131,7 +1132,7 @@ async function nuevoEscrito() {
   const { libro } = estado;
   const datos = await dialogo({
     titulo: 'Nuevo relato',
-    texto: 'Se agrega a «Otros escritos». Empieza oculto en el sitio.',
+    texto: 'Se agrega a «Otros escritos». Empieza oculto en la versión.',
     cuerpo: '<label class="campo"><span>Título del relato</span><input class="entrada" name="titulo" required autofocus></label>',
     ok: 'Crear relato',
   });
@@ -1174,7 +1175,7 @@ async function borrar(id) {
   const obj = x.c || x.e;
   const ok = await dialogo({
     titulo: `¿Borrar «${obj.titulo}»?`,
-    texto: 'Se quitará del sitio cuando publiques. Si te arrepientes antes de publicar, usa Archivo › Descartar todos los cambios sin publicar.',
+    texto: 'Se quitará de la próxima versión guardada. Si te arrepientes antes, usa Archivo › Descartar todos los cambios sin guardar versión.',
     ok: 'Borrar', peligro: true,
   });
   if (!ok) return;
@@ -1186,7 +1187,7 @@ async function borrar(id) {
   await A.guardarLibro(estado.libro);
   estado.pestanas.forEach((t) => t.editor && pintarMeta(t));
   pintarArbol(); pintarPestanas();
-  aviso(`«${obj.titulo}» se borrará al publicar.`);
+  aviso(`«${obj.titulo}» se quitará al guardar la próxima versión.`);
 }
 
 /* ══ Ilustraciones y canciones ═════════════════════════════════════ */
@@ -1202,7 +1203,9 @@ async function insertarImagen(t) {
   if (!datos) return;
   const archivo = datos.get('archivo');
   if (!archivo?.size) return;
-  const src = await A.subirImagen(archivo);
+  let src;
+  try { src = await A.subirImagen(archivo); }
+  catch (error) { aviso(error.message || 'No se pudo cargar la imagen.'); return; }
   let ancho = '', alto = '';
   try { const bmp = await createImageBitmap(archivo); ancho = bmp.width; alto = bmp.height; bmp.close(); } catch { /* sin medidas */ }
   restaurarSeleccion(t);
@@ -1233,25 +1236,25 @@ async function guardarTodo() {
 async function publicar() {
   await guardarTodo();
   const lista = Object.entries(estado.cambios);
-  if (!lista.length) { aviso('No hay cambios por publicar.'); return; }
+  if (!lista.length) { aviso('No hay cambios por guardar.'); return; }
   const tipos = { N: 'Nuevo', M: 'Cambió', D: 'Borrado' };
   const ok = await dialogo({
-    titulo: 'Publicar cambios',
-    texto: 'Esto guardará una versión publicada en Supabase. La web pública recibirá estos cambios cuando conectemos el despliegue.',
+    titulo: 'Guardar versión en Supabase',
+    texto: 'Esto guarda los cambios en Supabase. El sitio público es estático y todavía no consume esta versión; hará falta configurar el despliegue para que los lectores vean los cambios.',
     cuerpo: `<ul class="lista-cambios">${lista.map(([, v]) => `<li><span class="arbol__marca arbol__marca--${v.tipo}">${v.tipo}</span><span>${tipos[v.tipo]}: ${esc(v.etiqueta)}</span></li>`).join('')}</ul>`,
-    ok: `Publicar ${lista.length} ${lista.length === 1 ? 'cambio' : 'cambios'}`,
+    ok: `Guardar ${lista.length} ${lista.length === 1 ? 'cambio' : 'cambios'}`,
   });
   if (!ok) return;
   await A.publicar();
   estado.cambios = {};
   pintarArbol(); pintarCuenta(); pintarEstado();
-  aviso('Versión guardada en Supabase. La web pública se conectará en el paso de despliegue.');
+  aviso('Versión guardada en Supabase; todavía no se desplegó al sitio público.');
 }
 
 async function descartar() {
   const ok = await dialogo({
-    titulo: '¿Descartar los cambios sin publicar?',
-    texto: 'Todo vuelve a como está publicado. Esto no se puede deshacer.',
+    titulo: '¿Descartar los cambios sin guardar versión?',
+    texto: 'Todo vuelve a la versión guardada en Supabase. Esto no se puede deshacer.',
     ok: 'Descartar', peligro: true,
   });
   if (!ok) return;

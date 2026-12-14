@@ -92,8 +92,10 @@ create index if not exists comments_parent_id_idx
 
 alter table public.comments enable row level security;
 revoke all on public.comments from anon, authenticated;
-grant select, insert on public.comments to anon, authenticated;
+grant select on public.comments to anon, authenticated;
+grant insert on public.comments to authenticated;
 grant update, delete on public.comments to authenticated;
+grant select, insert on public.comments to service_role;
 
 create policy "read approved comments"
   on public.comments
@@ -106,12 +108,6 @@ create policy "admins can read all comments"
   for select
   to authenticated
   using (public.is_admin());
-
-create policy "visitors can submit pending comments"
-  on public.comments
-  for insert
-  to anon, authenticated
-  with check (status = 'pending' and is_author = false);
 
 create policy "admins can insert comments"
   on public.comments

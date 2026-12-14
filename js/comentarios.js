@@ -211,7 +211,12 @@ function montar(caja, D) {
     boton.disabled = true;
     txt.textContent = 'Enviando…';
     try {
-      const nuevo = await D.enviar(hilo, { nombre, texto, respuesta_a: form.dataset.respuestaA ?? null });
+      const nuevo = await D.enviar(hilo, {
+        nombre,
+        texto,
+        respuesta_a: form.dataset.respuestaA ?? null,
+        trampa: form.sitio.value,
+      });
       guardarNombre(nombre);
       estado.lista.push(nuevo);
       if (form.classList.contains('cm-form--respuesta')) form.remove();
@@ -227,8 +232,8 @@ function montar(caja, D) {
       const el = caja.querySelector(`#comentario-${CSS.escape(nuevo.id)}`);
       el?.classList.add('cm--nuevo');
       el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    } catch {
-      error.textContent = 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.';
+    } catch (err) {
+      error.textContent = err?.message || 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.';
     } finally {
       boton.disabled = false;
       txt.textContent = antes;

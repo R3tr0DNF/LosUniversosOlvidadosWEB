@@ -118,13 +118,17 @@ export async function marcar(clave, tipo, etiqueta) {
   return c;
 }
 
-/* Copia los borradores a la zona publicada de Supabase. El despliegue web se conecta después. */
+/* Guarda la versión en Supabase; el alojamiento estático no consume pub: todavía. */
 export async function publicar() {
   const { data, error } = await supabase.from('admin_data').select('key, value').like('key', 'borrador:%');
   if (error) throw errorDe(error);
   for (const fila of data ?? []) {
     await escribir(`pub:${fila.key.slice('borrador:'.length)}`, fila.value);
-    await borrar(fila.key);
+  }
+  const keys = (data ?? []).map((fila) => fila.key);
+  if (keys.length) {
+    const { error: errorBorradores } = await supabase.from('admin_data').delete().in('key', keys);
+    if (errorBorradores) throw errorDe(errorBorradores);
   }
   cambiosCache = {};
   await escribir('cambios', cambiosCache);
@@ -158,11 +162,24 @@ export async function moderarComentario(id, status) {
 export async function reiniciar() { await cerrarSesion(); }
 
 /* ── Imágenes del editor ───────────────────────────────────────── */
+const TIPOS_ASSET = Object.freeze({
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+});
+const MAX_ASSET_BYTES = 25 * 1024 * 1024;
+
 export async function subirImagen(archivoImagen) {
-  const ext = archivoImagen.name?.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+  const ext = TIPOS_ASSET[archivoImagen?.type];
+  if (!ext) throw new Error('Formato no permitido. Usa PNG, JPEG, GIF, WebP, MP4 o WebM.');
+  if (archivoImagen.size > MAX_ASSET_BYTES) throw new Error('El archivo supera el límite de 25 MiB.');
+  if (!archivoImagen.size) throw new Error('El archivo está vacío.');
   const ruta = `${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from('admin-assets').upload(ruta, archivoImagen, {
-    contentType: archivoImagen.type || 'application/octet-stream',
+    contentType: archivoImagen.type,
     upsert: false,
   });
   if (error) throw errorDe(error);

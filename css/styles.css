@@ -588,6 +588,7 @@ p + p { margin-top: 16px; }
 .follow { flex-direction: column; justify-content: center; }
 .feeds { display: grid; gap: 32px; margin-top: 64px; }
 .feeds:not(:has(iframe, [class*="eapps"])) { margin-top: 0; }
+.feeds iframe { display: block; width: 100%; min-height: 420px; border: 0; border-radius: 12px; background: #fff; }
 .follow__moon { position: relative; justify-self: center; width: min(100%, 520px); }
 .follow__moon::before {
   content: ''; position: absolute; inset: 10%; border-radius: 50%;

@@ -1,0 +1,12 @@
+# Secrets and local Supabase function configuration
+.env
+.env.*
+!.env.example
+supabase/functions/.env
+supabase/.temp/
+
+# Local tooling output
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
