@@ -1,0 +1,210 @@
+{
+  "partes": [
+    {
+      "slug": "parte-primera",
+      "titulo": "Parte primera",
+      "video": "parte-primera",
+      "tema": "rojo",
+      "apertura": {
+        "yt": "TuugyqzqYdM",
+        "titulo": "Battle Cry — Imagine Dragons"
+      },
+      "cierre": {
+        "yt": "rtL5oMyBHPs",
+        "titulo": "Little Dark Age — MGMT"
+      },
+      "capitulos": [
+        {
+          "n": 1,
+          "slug": "1-el-renacimiento-universal",
+          "titulo": "El Renacimiento Universal",
+          "epigrafe": {
+            "texto": "“Lo que nos hace grandes es el hecho de que podamos ver lo pequeños que somos”.",
+            "autor": "Carl Sagan."
+          },
+          "paginas": [
+            1,
+            13
+          ],
+          "tramos": [
+            [
+              1,
+              5
+            ],
+            [
+              6,
+              10
+            ],
+            [
+              11,
+              13
+            ]
+          ]
+        },
+        {
+          "n": 2,
+          "slug": "2-primer-corredor",
+          "titulo": "Primer Corredor…",
+          "epigrafe": {
+            "texto": "Por mí se va hasta la ciudad doliente, por mí se va al eterno sufrimiento, por mí se va a la gente condenada.",
+            "autor": "Divina Comedia, Canto Tercero."
+          },
+          "paginas": [
+            14,
+            32
+          ],
+          "tramos": [
+            [
+              14,
+              18
+            ],
+            [
+              19,
+              23
+            ],
+            [
+              24,
+              28
+            ],
+            [
+              29,
+              32
+            ]
+          ]
+        },
+        {
+          "n": 3,
+          "slug": "3-pollos-hermanos",
+          "titulo": "Pollos Hermanos",
+          "epigrafe": {
+            "texto": "El amigo puede servir como un corcho para que la conversación de dos no se hunda en la profundidad. Por desgracia, hay demasiados abismos en los que uno puede caer, y es por esto por lo que anhelo tanto un amigo como su altura.",
+            "autor": "Friedrich Nietzsche."
+          },
+          "paginas": [
+            33,
+            47
+          ],
+          "tramos": [
+            [
+              33,
+              37
+            ],
+            [
+              38,
+              42
+            ],
+            [
+              43,
+              47
+            ]
+          ]
+        },
+        {
+          "n": 4,
+          "slug": "4-ma-te-amo",
+          "titulo": "Ma… Te amo",
+          "epigrafe": {
+            "texto": "Reina y destrúyeme…",
+            "autor": "Twenty One Pilots."
+          },
+          "paginas": [
+            48,
+            54
+          ],
+          "tramos": [
+            [
+              48,
+              52
+            ],
+            [
+              53,
+              54
+            ]
+          ]
+        },
+        {
+          "n": 5,
+          "slug": "5-yo-soy",
+          "titulo": "Yo Soy…",
+          "epigrafe": {
+            "texto": "La mayoría de las personas son otras personas. Sus pensamientos son las opiniones de otro, su vida un remedo, sus pasiones una cita.",
+            "autor": "Oscar Wilde."
+          },
+          "paginas": [
+            55,
+            67
+          ],
+          "tramos": [
+            [
+              55,
+              59
+            ],
+            [
+              60,
+              64
+            ],
+            [
+              65,
+              67
+            ]
+          ]
+        },
+        {
+          "n": 6,
+          "slug": "6-los-extranjeros",
+          "titulo": "Los Extranjeros",
+          "epigrafe": {
+            "texto": "Mamá tenía la idea, y la repetía a menudo, de que uno acaba por acostumbrarse a todo.",
+            "autor": "El Extranjero, Albert Camus."
+          },
+          "paginas": [
+            68,
+            80
+          ],
+          "tramos": [
+            [
+              68,
+              72
+            ],
+            [
+              73,
+              77
+            ],
+            [
+              78,
+              80
+            ]
+          ]
+        }
+      ],
+      "credito": "@dualvoidanima"
+    },
+    {
+      "slug": "parte-segunda",
+      "titulo": "Parte segunda",
+      "video": "parte-segunda",
+      "tema": "magenta",
+      "capitulos": [],
+      "credito": "@dualvoidanima"
+    },
+    {
+      "slug": "parte-tercera",
+      "titulo": "Parte tercera",
+      "video": "parte-tercera",
+      "tema": "azul",
+      "capitulos": [],
+      "credito": "@dualvoidanima"
+    }
+  ],
+  "otros_escritos": [
+    {
+      "slug": "reminiscencias-de-un-caballo-en-la-oscuridad",
+      "titulo": "Reminiscencias de un caballo en la oscuridad",
+      "epigrafe": {
+        "texto": "Puedes llevar un caballo al agua, pero no puedes obligarlo a beber.",
+        "autor": "......"
+      },
+      "dedicatoria": "Especial dedicatoria para toda la psicología del Trap: Angélica, Sara, Zutmi, Perla, Agustín, Ulises, Jorge, Naomi, Jorge Cid (aka el niño de casa). También para los conocedores Berna, Erasmo, Frank y todos los caballos del mundo."
+    }
+  ]
+}

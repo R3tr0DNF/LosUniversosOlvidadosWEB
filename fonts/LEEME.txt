@@ -1,0 +1,4 @@
+TeX Gyre Schola — clon libre de Century Schoolbook (la "Century" del sitio original).
+Autores: GUST e-foundry (https://www.gust.org.pl/projects/e-foundry/tex-gyre)
+Fuente: CTAN, fonts/tex-gyre/opentype (archivos sin modificar)
+Licencia: GUST Font License (ver GUST-FONT-LICENSE.txt), permite usarla y distribuirla en el sitio.
