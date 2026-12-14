@@ -1236,19 +1236,30 @@ async function guardarTodo() {
 async function publicar() {
   await guardarTodo();
   const lista = Object.entries(estado.cambios);
-  if (!lista.length) { aviso('No hay cambios por guardar.'); return; }
   const tipos = { N: 'Nuevo', M: 'Cambió', D: 'Borrado' };
+  const reintento = !lista.length;
   const ok = await dialogo({
-    titulo: 'Guardar versión en Supabase',
-    texto: 'Esto guarda los cambios en Supabase. El sitio público es estático y todavía no consume esta versión; hará falta configurar el despliegue para que los lectores vean los cambios.',
-    cuerpo: `<ul class="lista-cambios">${lista.map(([, v]) => `<li><span class="arbol__marca arbol__marca--${v.tipo}">${v.tipo}</span><span>${tipos[v.tipo]}: ${esc(v.etiqueta)}</span></li>`).join('')}</ul>`,
-    ok: `Guardar ${lista.length} ${lista.length === 1 ? 'cambio' : 'cambios'}`,
+    titulo: reintento ? 'Volver a desplegar la versión publicada' : 'Publicar versión en la web',
+    texto: reintento
+      ? 'No hay cambios nuevos. Se volverá a generar el sitio con la versión que ya está guardada en Supabase.'
+      : 'Los cambios se guardan en Supabase y luego GitHub Pages regenera el sitio público. Los borradores no se incluyen.',
+    cuerpo: lista.length
+      ? `<ul class="lista-cambios">${lista.map(([, v]) => `<li><span class="arbol__marca arbol__marca--${v.tipo}">${v.tipo}</span><span>${tipos[v.tipo]}: ${esc(v.etiqueta)}</span></li>`).join('')}</ul>`
+      : '',
+    ok: reintento ? 'Desplegar ahora' : `Publicar ${lista.length} ${lista.length === 1 ? 'cambio' : 'cambios'}`,
   });
   if (!ok) return;
-  await A.publicar();
-  estado.cambios = {};
-  pintarArbol(); pintarCuenta(); pintarEstado();
-  aviso('Versión guardada en Supabase; todavía no se desplegó al sitio público.');
+  if (lista.length) {
+    await A.publicar();
+    estado.cambios = {};
+    pintarArbol(); pintarCuenta(); pintarEstado();
+  }
+  try {
+    await A.solicitarDespliegue();
+    aviso('Versión publicada. GitHub Pages está generando la web; puede tardar un minuto.');
+  } catch (error) {
+    aviso(`La versión quedó guardada en Supabase, pero no se pudo iniciar el despliegue: ${error.message}`);
+  }
 }
 
 async function descartar() {

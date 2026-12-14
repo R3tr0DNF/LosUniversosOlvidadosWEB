@@ -1,2 +1,5 @@
 [functions.submit-comment]
 verify_jwt = false
+
+[functions.publish-site]
+verify_jwt = true

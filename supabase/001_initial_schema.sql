@@ -69,6 +69,23 @@ create policy "admins can delete admin data"
   to authenticated
   using (public.is_admin());
 
+-- GitHub Pages only receives keys explicitly marked as published. Drafts stay private.
+create or replace function public.get_published_content()
+returns table (key text, value jsonb)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select d.key, d.value
+  from public.admin_data as d
+  where d.key like 'pub:%'
+  order by d.key;
+$$;
+
+revoke all on function public.get_published_content() from public, anon, authenticated;
+grant execute on function public.get_published_content() to anon;
+
 create table if not exists public.comments (
   id uuid primary key default gen_random_uuid(),
   thread text not null check (char_length(thread) between 1 and 120),

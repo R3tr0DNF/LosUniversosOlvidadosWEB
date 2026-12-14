@@ -134,6 +134,11 @@ export async function publicar() {
   await escribir('cambios', cambiosCache);
 }
 
+export async function solicitarDespliegue() {
+  const { error } = await supabase.functions.invoke('publish-site');
+  if (error) throw errorDe(error);
+}
+
 export async function descartarTodo() {
   const { data, error } = await supabase.from('admin_data').select('key').like('key', 'borrador:%');
   if (error) throw errorDe(error);
